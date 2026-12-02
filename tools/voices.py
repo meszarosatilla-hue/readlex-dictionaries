@@ -170,8 +170,23 @@ def main():
     tag = engine()
     vs, espeak = voices()
     jni = os.path.join(OUT, 'sherpa-jni.zip')
+    # keep what other tools added to the published list: measured gender (voice_gender.py), Kokoro voices (kokoro.py)
+    extra = {}
+    try:
+        with urllib.request.urlopen('https://github.com/meszarosatilla-hue/readlex-dictionaries/releases/download/voices/voices.json',
+                                    timeout=60) as r:
+            old = json.load(r)
+        for v in vs:
+            o = next((x for x in old.get('voices', []) if x['id'] == v['id']), None)
+            if o and o.get('gender'):
+                v['gender'], v['f0'] = o['gender'], o.get('f0')
+        vs += [x for x in old.get('voices', []) if x.get('engine') == 'kokoro']
+        if old.get('kokoro'):
+            extra['kokoro'] = old['kokoro']
+    except Exception as e:
+        note('previous voices.json not read: %r' % e)
     with open(os.path.join(OUT, 'voices.json'), 'w') as f:
-        json.dump(dict(engine=tag, jni=dict(file='sherpa-jni.zip', sha256=sha256(jni)), espeak=espeak, voices=vs),
+        json.dump(dict(engine=tag, jni=dict(file='sherpa-jni.zip', sha256=sha256(jni)), espeak=espeak, voices=vs, **extra),
                   f, indent=1)
     note('%d voices' % len(vs))
 

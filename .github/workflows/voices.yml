@@ -1,9 +1,7 @@
 name: Felolvasó hangok
 
+# only by hand: it rebuilds and re-uploads every voice
 on:
-  push:
-    branches: [main]
-    paths: ['tools/voices.py', '.github/workflows/voices.yml']
   workflow_dispatch:
 
 permissions:
