@@ -27,7 +27,7 @@ jobs:
           python-version: '3.12'
       - name: Eszközök
         run: |
-          sudo apt-get install -y ffmpeg >/dev/null
+          which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           pip install numpy onnx onnxruntime "sherpa-onnx==$(cat vendor/sherpa-version.txt | tr -d v)"
       - name: Mérés
         if: inputs.mode == 'eval'
