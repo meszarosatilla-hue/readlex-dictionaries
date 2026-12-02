@@ -1,0 +1,47 @@
+name: Kokoro hangok
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'eval (hangminták, sebesség, érthetőség) vagy package'
+        default: eval
+      variant:
+        description: 'package: fp32 / int8mm / uint8all'
+        default: int8mm
+      lang_es:
+        description: 'package: Kokoro nyelvkód spanyolhoz (üres = alapértelmezett)'
+        default: es
+
+permissions:
+  contents: write
+
+jobs:
+  kokoro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Eszközök
+        run: |
+          sudo apt-get install -y ffmpeg >/dev/null
+          pip install numpy onnx onnxruntime "sherpa-onnx==$(cat vendor/sherpa-version.txt | tr -d v)"
+      - name: Mérés
+        if: inputs.mode == 'eval'
+        run: python3 tools/kokoro.py eval
+      - uses: actions/upload-artifact@v4
+        if: inputs.mode == 'eval'
+        with:
+          name: kokoro-eval
+          path: kokoro-out/
+      - name: Csomag a voices kiadásba
+        if: inputs.mode == 'package'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KOKORO_LANG_ES: ${{ inputs.lang_es }}
+        run: |
+          python3 tools/kokoro.py package "${{ inputs.variant }}"
+          gh release upload voices kokoro-out/kokoro-v1_0.zip kokoro-out/voices.json --clobber
