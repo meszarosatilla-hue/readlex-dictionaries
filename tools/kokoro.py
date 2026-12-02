@@ -296,7 +296,7 @@ def package(variant):
     size, sha = os.path.getsize(z), sha256(z)
     cat = json.load(open(fetch(OURS + 'voices.json', os.path.join(WORK, 'voices.json'))))
     cat['voices'] = [v for v in cat['voices'] if v.get('engine') != 'kokoro']
-    klang = {'es': 'es', 'fr': 'fr-fr', 'it': 'it', 'pt': 'pt-br'}
+    klang = {'es': 'es', 'fr': 'fr', 'it': 'it', 'pt': 'pt-br'}
     for vname, sid, lang, loc, g, grade in VOICES:
         cat['voices'].append(dict(
             id='kokoro-' + vname, engine='kokoro', sid=sid, lang=lang, locale=loc,
@@ -311,8 +311,30 @@ def package(variant):
     note('package %s: %.0f MB, %d Kokoro voices' % (variant, size / 1e6, len(VOICES)))
 
 
+def eval_lang():
+    """Which language code makes a non-English voice speak its language (French: fr / fr-fr / …)."""
+    d = kokoro_files()
+    rec = whisper()
+    for name, sid, lang, loc, g, grade in VOICES:
+        if lang == 'en':
+            continue
+        for kl in os.environ.get('KOKORO_TRY_' + lang.upper(), '').split():
+            try:
+                tts = kokoro_tts(d, os.path.join(d, 'model.onnx'), '', kl)
+                s, rate, rtf = speak(tts, TEXT[lang], sid)
+                if not sum(len(x) for x in s):
+                    note('%s lang=%s: no sound' % (name, kl))
+                    continue
+                hyp = ' '.join(rec(np.asarray(x, dtype=np.float32), rate, lang) for x in s)
+                note('%s lang=%s RTF %.2f WER %.0f%% | %s' % (name, kl, rtf, wer(' '.join(TEXT[lang]), hyp) * 100, hyp[:100]))
+            except Exception as e:
+                note('%s lang=%s failed: %r' % (name, kl, e))
+
+
 if __name__ == '__main__':
     if sys.argv[1] == 'eval':
         evaluate()
+    elif sys.argv[1] == 'eval-lang':
+        eval_lang()
     else:
         package(sys.argv[2])

@@ -9,9 +9,6 @@ on:
       variant:
         description: 'package: fp32 / int8mm / uint8all'
         default: int8mm
-      lang_es:
-        description: 'package: Kokoro nyelvkód spanyolhoz (üres = alapértelmezett)'
-        default: es
 
 permissions:
   contents: write
@@ -32,6 +29,14 @@ jobs:
       - name: Mérés
         if: inputs.mode == 'eval'
         run: python3 tools/kokoro.py eval
+      - name: Nyelvkódok próbája
+        if: inputs.mode == 'eval-lang'
+        env:
+          KOKORO_TRY_FR: fr fr-fr fr-be french
+          KOKORO_TRY_PT: pt-br pt
+          KOKORO_TRY_IT: it
+          KOKORO_TRY_ES: es es-419
+        run: python3 tools/kokoro.py eval-lang
       - uses: actions/upload-artifact@v4
         if: inputs.mode == 'eval'
         with:
@@ -41,7 +46,6 @@ jobs:
         if: inputs.mode == 'package'
         env:
           GH_TOKEN: ${{ github.token }}
-          KOKORO_LANG_ES: ${{ inputs.lang_es }}
         run: |
           python3 tools/kokoro.py package "${{ inputs.variant }}"
           gh release upload voices kokoro-out/kokoro-v1_0.zip kokoro-out/voices.json --clobber
