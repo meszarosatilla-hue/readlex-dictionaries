@@ -59,6 +59,10 @@ def f0(samples, rate):
     return float(np.median(out)) if out else 0.0
 
 
+# Known speakers the pitch measurement gets wrong (a high male voice)
+OVERRIDE = {'ru_RU-dmitri-medium': 'm'}
+
+
 def main():
     work = 'gender-work'
     os.makedirs(work, exist_ok=True)
@@ -92,6 +96,9 @@ def main():
         if os.environ.get('GITHUB_ACTIONS'):
             print('::notice::' + msg, flush=True)
         shutil.rmtree(vd)
+    for v in d['voices']:
+        if v['id'] in OVERRIDE:
+            v['gender'] = OVERRIDE[v['id']]
     os.makedirs('voices-out', exist_ok=True)
     with open('voices-out/voices.json', 'w') as f:
         json.dump(d, f, indent=1)
