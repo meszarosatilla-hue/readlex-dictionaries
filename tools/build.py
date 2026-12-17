@@ -44,6 +44,7 @@ LANGS = {
     'hu': ('Hungarian', 'hun'), 'de': ('German', 'deu'), 'fr': ('French', 'fra'), 'es': ('Spanish', 'spa'),
     'it': ('Italian', 'ita'), 'pt': ('Portuguese', 'por'), 'nl': ('Dutch', 'nld'), 'pl': ('Polish', 'pol'),
     'cs': ('Czech', 'ces'), 'sk': ('Slovak', 'slk'), 'ro': ('Romanian', 'ron'), 'la': ('Latin', 'lat'),
+    'ru': ('Russian', 'rus'),
 }
 FD = {v[1]: k for k, v in LANGS.items()}
 FD['eng'] = 'en'
@@ -68,12 +69,16 @@ def warn(msg):
 # ---------------------------------------------------------------------- shared with the app (core/Lemma.java)
 
 def key(word, lang='en'):
-    """Same as Lemma.key (Java). Latin: without macrons and breves (books rarely print them)."""
+    """Same as Lemma.key (Java). Latin: without macrons and breves (books rarely print them).
+    Russian: without stress marks, ё as е (books rarely print either; й keeps its breve)."""
     s = word.strip().lower()
     for a, b in (('\u2019', "'"), ('\u2018', "'"), ('\u02bc', "'"), ('\u2010', '-'), ('\u2011', '-')):
         s = s.replace(a, b)
     if lang == 'la':
         s = ''.join(c for c in unicodedata.normalize('NFD', s) if c not in '\u0304\u0306')
+        s = unicodedata.normalize('NFC', s)
+    elif lang == 'ru':
+        s = ''.join(c for c in unicodedata.normalize('NFD', s) if c not in '\u0301\u0300\u0308')
         s = unicodedata.normalize('NFC', s)
     return s
 
@@ -735,7 +740,7 @@ def freedict_all(packs, work):
             continue
         frm, to = FD[a], FD[b]
         if frm != 'en':
-            fd = {key(k, frm) if frm == 'la' else k: v for k, v in fd.items()}
+            fd = {key(k, frm) if frm in ('la', 'ru') else k: v for k, v in fd.items()}
         packs.add('%s-%s-freedict' % (frm, to), fd, name='FreeDict', type='tr', **{'from': frm, 'to': to}, rank=30,
                   version=version, source='FreeDict %s' % name, license='GPL / free licenses (see freedict.org)',
                   url='https://freedict.org')

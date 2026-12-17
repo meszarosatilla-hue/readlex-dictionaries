@@ -26,6 +26,7 @@ SAMPLE = {
     'cs': 'Byl jednou jeden starý král, který měl tři syny a krásnou zahradu.',
     'sk': 'Kde bolo, tam bolo, žil raz jeden starý kráľ, ktorý mal troch synov a krásnu záhradu.',
     'ro': 'A fost odată un rege bătrân care avea trei fii și o grădină frumoasă.',
+    'ru': 'Жил-был старый король, у которого было три сына и прекрасный сад.',
 }
 
 
@@ -66,7 +67,11 @@ def main():
     fetch(BASE + d['espeak']['file'], os.path.join(work, 'espeak.zip'))
     zipfile.ZipFile(os.path.join(work, 'espeak.zip')).extractall(work)
     espeak = os.path.join(work, 'espeak-ng-data')
+    every = os.environ.get('ALL') == '1'
     for v in d['voices']:
+        # measured once: only the voices without a gender (new ones), unless ALL=1
+        if v.get('engine') == 'kokoro' or (v.get('gender') and not every):
+            continue
         vd = os.path.join(work, v['id'])
         fetch(BASE + v['file'], vd + '.zip')
         zipfile.ZipFile(vd + '.zip').extractall(vd)

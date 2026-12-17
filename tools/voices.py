@@ -20,7 +20,10 @@ import zipfile
 
 REPO = 'k2-fsa/sherpa-onnx'
 LOCALES = ['hu_HU', 'en_US', 'en_GB', 'es_ES', 'es_MX', 'de_DE', 'fr_FR', 'it_IT', 'pt_PT', 'pt_BR', 'nl_NL', 'nl_BE',
-           'pl_PL', 'cs_CZ', 'sk_SK', 'ro_RO']
+           'pl_PL', 'cs_CZ', 'sk_SK', 'ro_RO', 'ru_RU']
+# ONLY=ru_RU (comma-separated): build just these locales and add them to the published list, keeping everything
+# else (engine, espeak-ng-data and the other voices) as it is
+ONLY = [x for x in os.environ.get('ONLY', '').split(',') if x.strip()]
 MULTI = ('libritts', 'arctic', 'vctk', 'l2arctic', 'mls')  # many speakers, large – skipped
 PER_LOCALE = 3
 OUT = 'voices-out'
@@ -119,7 +122,7 @@ def voices():
         found.setdefault(m.group(1), []).append((0 if m.group(3) == 'high' else 1, m.group(2), m.group(3), a))
     index = []
     espeak_done = False
-    for loc in LOCALES:
+    for loc in (ONLY or LOCALES):
         lst = sorted(found.get(loc, []), key=lambda x: (x[0], x[1]))
         names = set()
         chosen = []
@@ -165,8 +168,29 @@ def voices():
     return index, dict(file='espeak-ng-data.zip', size=os.path.getsize(ep), sha256=sha256(ep))
 
 
+def add_only():
+    """Adds the ONLY locales' voices to the published voices.json; the other files stay as they are."""
+    with urllib.request.urlopen('https://github.com/meszarosatilla-hue/readlex-dictionaries/releases/download/voices/voices.json',
+                                timeout=60) as r:
+        old = json.load(r)
+    vs, _ = voices()
+    # the shared files are already published: not uploaded again (their checksums stay valid)
+    for n in ('espeak-ng-data.zip',):
+        p = os.path.join(OUT, n)
+        if os.path.exists(p):
+            os.remove(p)
+    keep = [v for v in old.get('voices', []) if v.get('locale') not in ONLY]
+    old['voices'] = keep + vs
+    with open(os.path.join(OUT, 'voices.json'), 'w') as f:
+        json.dump(old, f, indent=1)
+    note('added %d voices (%s); %d in all' % (len(vs), ', '.join(ONLY), len(old['voices'])))
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
+    if ONLY:
+        add_only()
+        return
     tag = engine()
     vs, espeak = voices()
     jni = os.path.join(OUT, 'sherpa-jni.zip')

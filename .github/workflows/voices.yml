@@ -3,6 +3,11 @@ name: Felolvasó hangok
 # only by hand: it rebuilds and re-uploads every voice
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'Csak ezek a nyelvi változatok (pl. ru_RU), a többi marad; üresen: minden újraépül'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -19,6 +24,7 @@ jobs:
       - name: Motor és hangok előkészítése
         env:
           GH_TOKEN: ${{ github.token }}
+          ONLY: ${{ inputs.only }}
         run: python3 tools/voices.py
       - name: Közzététel (Releases → voices)
         env:
@@ -32,6 +38,7 @@ jobs:
               --notes "Piper voices (https://github.com/rhasspy/piper, via k2-fsa/sherpa-onnx) and the sherpa-onnx engine for the ReadLex app."
           fi
       - name: A motor Kotlin API-ja a tárolóba (vendor/)
+        if: ${{ inputs.only == '' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
